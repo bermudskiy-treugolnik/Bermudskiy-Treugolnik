@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Square Skate - Brawl Style</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+body{overflow:hidden;background:#1a1a2e;font-family:'Arial Black',sans-serif;color:#fff}
+#gameCanvas{display:block;position:fixed;top:0;left:0}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;padding:12px;pointer-events:none;z-index:10}
+.hud-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hud-panel{background:linear-gradient(180deg,#4a2d8a 0%,#2d1b5e 100%);border:4px solid #000;border-radius:14px;padding:8px 14px;box-shadow:0 4px 0 #000,inset 0 2px 0 rgba(255,255,255,0.2);pointer-events:auto}
+.hud-panel.gold{background:linear-gradient(180deg,#ffb833 0%,#d48a00 100%);color:#3a1a00}
+.hud-panel.green{background:linear-gradient(180deg,#4ade80 0%,#16a34a 100%);color:#0a3a1a}
+.hud-panel.red{background:linear-gradient(180deg,#ff4d6d 0%,#c9184a 100%)}
+.hud-panel.blue{background:linear-gradient(180deg,#3b82f6 0%,#1e40af 100%)}
+.hud-label{font-size:10px;opacity:0.85;text-transform:uppercase;letter-spacing:1px}
+.hud-value{font-size:22px;font-weight:900;text-shadow:2px 2px 0 rgba(0,0,0,0.3)}
+.hud-icon{display:inline-block;margin-right:4px}
+
+/* Progress bar */
+#progressWrap{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:60%;max-width:500px;z-index:10;pointer-events:none}
+#progressBar{height:24px;background:#1a1a2e;border:4px solid #000;border-radius:12px;overflow:hidden;box-shadow:0 4px 0 #000}
+#progressFill{height:100%;background:linear-gradient(90deg,#4ade80,#22d3ee);width:0%;transition:width 0.3s;position:relative}
+#progressFill::after{content:'';position:absolute;top:0;left:0;right:0;height:40%;background:rgba(255,255,255,0.3);border-radius:12px 12px 0 0}
+#progressText{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:900;text-shadow:1px 1px 0 #000;z-index:1}
+#progressWrap{position:relative}
+
+/* Buttons */
+.btn{background:linear-gradient(180deg,#ffd93d 0%,#f59e0b 100%);border:4px solid #000;border-radius:14px;padding:10px 20px;font-family:inherit;font-size:16px;font-weight:900;color:#3a1a00;cursor:pointer;box-shadow:0 4px 0 #000;transition:all 0.1s;text-transform:uppercase;letter-spacing:1px}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 0 #000}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #000}
+.btn.purple{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 100%);color:#fff}
+.btn.green{background:linear-gradient(180deg,#4ade80 0%,#16a34a 100%);color:#fff}
+.btn.red{background:linear-gradient(180deg,#ff6b8a 0%,#dc2626 100%);color:#fff}
+.btn.small{padding:6px 12px;font-size:12px}
+
+/* Menu buttons */
+#menuBtns{position:fixed;bottom:20px;left:20px;display:flex;flex-direction:column;gap:10px;z-index:10}
+
+/* Overlays */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:100;animation:fadeIn 0.3s}
+.overlay.show{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.modal{background:linear-gradient(180deg,#6d28d9 0%,#4c1d95 100%);border:6px solid #000;border-radius:24px;padding:24px;max-width:700px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 10px 0 #000,0 0 40px rgba(167,139,250,0.5);animation:popIn 0.4s}
+@keyframes popIn{from{transform:scale(0.7);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h2{font-size:28px;text-align:center;margin-bottom:16px;text-shadow:3px 3px 0 #000;color:#ffd93d}
+.modal-close{position:absolute;top:12px;right:12px;background:#ef4444;border:3px solid #000;border-radius:50%;width:40px;height:40px;font-size:20px;font-weight:900;cursor:pointer;color:#fff;box-shadow:0 3px 0 #000}
+
+/* Pet cards */
+.pet-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:16px 0}
+.pet-card{background:linear-gradient(180deg,#fff 0%,#e5e7eb 100%);border:4px solid #000;border-radius:16px;padding:12px;color:#000;text-align:center;position:relative;overflow:hidden;box-shadow:0 4px 0 #000}
+.pet-card.legendary{background:linear-gradient(180deg,#fbbf24 0%,#f59e0b 100%);color:#3a1a00}
+.pet-card.epic{background:linear-gradient(180deg,#c084fc 0%,#9333ea 100%);color:#fff}
+.pet-card.rare{background:linear-gradient(180deg,#60a5fa 0%,#2563eb 100%);color:#fff}
+.pet-card.common{background:linear-gradient(180deg,#9ca3af 0%,#4b5563 100%);color:#fff}
+.pet-card canvas{width:100%;height:140px;image-rendering:pixelated;border:2px solid #000;border-radius:8px;background:#1a1a2e}
+.pet-name{font-size:16px;font-weight:900;margin-top:6px}
+.pet-bonus{font-size:13px;font-weight:700;margin-top:4px}
+.pet-chance{position:absolute;top:6px;right:6px;background:#000;color:#ffd93d;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:900}
+
+/* Daily rewards */
+.daily-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px 0}
+.daily-day{background:linear-gradient(180deg,#374151 0%,#1f2937 100%);border:3px solid #000;border-radius:10px;padding:8px 4px;text-align:center;color:#fff;position:relative}
+.daily-day.claimed{background:linear-gradient(180deg,#4ade80 0%,#16a34a 100%)}
+.daily-day.today{background:linear-gradient(180deg,#fbbf24 0%,#f59e0b 100%);color:#3a1a00;animation:pulse 1.5s infinite;border-color:#fff}
+.daily-day.locked{opacity:0.5}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.daily-num{font-size:10px;font-weight:900}
+.daily-reward{font-size:18px;margin:4px 0}
+.daily-label{font-size:9px}
+
+/* Volume control */
+#volumeCtrl{position:fixed;top:12px;right:12px;z-index:20;display:flex;gap:8px;align-items:center}
+#volumeSlider{width:100px;accent-color:#ffd93d}
+
+/* Toast */
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(180deg,#ffd93d 0%,#f59e0b 100%);border:4px solid #000;border-radius:16px;padding:16px 32px;font-size:20px;font-weight:900;color:#3a1a00;z-index:200;display:none;box-shadow:0 6px 0 #000;animation:popIn 0.3s}
+
+/* Start screen */
+#startScreen{position:fixed;inset:0;background:linear-gradient(180deg,#6d28d9 0%,#1e1b4b 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:500;color:#fff}
+#startScreen h1{font-size:60px;color:#ffd93d;text-shadow:6px 6px 0 #000;margin-bottom:20px;animation:bounce 2s infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+#startScreen p{font-size:18px;margin-bottom:30px;text-align:center;max-width:600px;line-height:1.6}
+
+/* Level up */
+#levelUpFx{position:fixed;inset:0;pointer-events:none;z-index:150;display:none}
+.levelup-text{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:80px;font-weight:900;color:#ffd93d;text-shadow:6px 6px 0 #000;animation:levelUpAnim 2s forwards}
+@keyframes levelUpAnim{0%{transform:translate(-50%,-50%) scale(0);opacity:0}30%{transform:translate(-50%,-50%) scale(1.3);opacity:1}70%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
+
+/* Speed pads */
+.speed-pad-info{background:linear-gradient(180deg,#fbbf24 0%,#f59e0b 100%);border:3px solid #000;border-radius:10px;padding:8px 12px;margin:4px 0;color:#3a1a00;font-weight:900}
+.speed-pad-info.locked{background:linear-gradient(180deg,#6b7280 0%,#374151 100%);color:#fff}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-track{background:#1a1a2e}
+::-webkit-scrollbar-thumb{background:#ffd93d;border-radius:5px;border:2px solid #000}
+
+/* Pet zone indicator */
+#petZoneIndicator{position:fixed;bottom:20px;right:20px;z-index:10;display:none}
+
+/* Controls hint */
+#controlsHint{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(0,0,0,0.6);border:2px solid #ffd93d;border-radius:12px;padding:8px 16px;font-size:12px;color:#ffd93d;pointer-events:none}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>🛹 SQUARE SKATE</h1>
+  <p>Катайся по площади, собирай контрольные точки, прокачивайся и открывай питомцев!<br>
+  <b>WASD</b> — движение, <b>SPACE</b> — прыжок, <b>SHIFT</b> — ускорение, <b>МЫШЬ</b> — камера</p>
+  <button class="btn" onclick="startGame()" style="font-size:24px;padding:16px 40px">▶ ИГРАТЬ</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div id="hud" style="display:none">
+  <div class="hud-row">
+    <div class="hud-panel">
+      <div class="hud-label">💎 Самоцветы</div>
+      <div class="hud-value" id="hudGems">0</div>
+    </div>
+    <div class="hud-panel gold">
+      <div class="hud-label">🪙 Монеты</div>
+      <div class="hud-value" id="hudCoins">0</div>
+    </div>
+    <div class="hud-panel green">
+      <div class="hud-label">🏆 Победы</div>
+      <div class="hud-value" id="hudWins">0</div>
+    </div>
+    <div class="hud-panel blue">
+      <div class="hud-label">⭐ Уровень <span id="hudLvl">1</span></div>
+      <div class="hud-value"><span id="hudXp">0</span>/<span id="hudXpMax">100</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="progressWrap" style="display:none">
+  <div id="progressText">Трасса: 0%</div>
+  <div id="progressBar"><div id="progressFill"></div></div>
+</div>
+
+<div id="menuBtns" style="display:none">
+  <button class="btn purple" onclick="openPets()">🐾 Питомцы</button>
+  <button class="btn" onclick="openDaily()">🎁 Ежедневно</button>
+  <button class="btn green" onclick="openShop()">⚡ Ускорения</button>
+</div>
+
+<div id="volumeCtrl" style="display:none">
+  <button class="btn small" id="muteBtn" onclick="toggleMute()">🔊</button>
+  <input type="range" id="volumeSlider" min="0" max="100" value="50" oninput="setVolume(this.value)">
+</div>
+
+<div id="controlsHint">WASD — движение • SPACE — прыжок • SHIFT — ускорение • МЫШЬ — камера</div>
+
+<div id="petZoneIndicator">
+  <button class="btn purple" onclick="openGacha()">🎰 РОЗЫГРЫШ ПИТОМЦА</button>
+</div>
+
+<!-- Pet Shop Modal -->
+<div class="overlay" id="petsOverlay">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal('petsOverlay')">✕</button>
+    <h2>🐾 ЗОНА ПИТОМЦЕВ</h2>
+    <p style="text-align:center;margin-bottom:16px">Активный питомец: <span id="activePetName" style="color:#ffd93d">нет</span></p>
+    <div id="ownedPetsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px"></div>
+    <div style="text-align:center">
+      <button class="btn purple" onclick="openGacha()" style="font-size:20px;padding:14px 30px">🎰 ОТКРЫТЬ РОЗЫГРЫШ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gacha Modal -->
+<div class="overlay" id="gachaOverlay">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal('gachaOverlay')">✕</button>
+    <h2>🎰 СЛУЧАЙНЫЙ ПИТОМЕЦ</h2>
+    <p style="text-align:center;margin-bottom:12px">Стоимость: <b style="color:#ffd93d">🪙 500</b></p>
+    <div class="pet-grid" id="gachaCards"></div>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn" onclick="rollGacha()" style="font-size:20px;padding:14px 30px">🎲 КРУТИТЬ (500 🪙)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Gacha Result Modal -->
+<div class="overlay" id="gachaResultOverlay">
+  <div class="modal" style="position:relative;text-align:center">
+    <h2 id="gachaResultTitle">🎉 ПИТОМЕЦ ПОЛУЧЕН!</h2>
+    <div id="gachaResultContent"></div>
+    <button class="btn" onclick="closeModal('gachaResultOverlay')" style="margin-top:16px">OK</button>
+  </div>
+</div>
+
+<!-- Daily Modal -->
+<div class="overlay" id="dailyOverlay">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal('dailyOverlay')">✕</button>
+    <h2>🎁 ЕЖЕДНЕВНЫЕ НАГРАДЫ</h2>
+    <p style="text-align:center;margin-bottom:12px">День: <span id="dailyDayNum" style="color:#ffd93d">1</span>/7 • <span id="dailyTimer"></span></p>
+    <div class="daily-grid" id="dailyGrid"></div>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn green" id="claimDailyBtn" onclick="claimDaily()" style="font-size:18px;padding:12px 28px">🎁 ЗАБРАТЬ НАГРАДУ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shop Modal -->
+<div class="overlay" id="shopOverlay">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal('shopOverlay')">✕</button>
+    <h2>⚡ УСКОРЕНИЯ</h2>
+    <p style="text-align:center;margin-bottom:12px">Открываются по мере побед!</p>
+    <div id="shopList"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="levelUpFx"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+// ============ GAME STATE ============
+const DEFAULT_STATE = {
+  coins: 200, gems: 50, wins: 0, level: 1, xp: 0,
+  ownedPets: [], activePet: null,
+  dailyDay: 1, dailyLastClaim: 0, dailyClaimed: [],
+  speedPads: [],
+  volume: 50, muted: false,
+  routeProgress: 0
+};
+
+let state = loadState();
+
+function loadState(){
+  try{
+    const s = JSON.parse(localStorage.getItem('squareSkateState'));
+    if(s) return {...DEFAULT_STATE, ...s};
+  }catch(e){}
+  return {...DEFAULT_STATE};
+}
+function saveState(){ localStorage.setItem('squareSkateState', JSON.stringify(state)); }
+
+// ============ PET DATA ============
+const PET_DEFS = [
+  {id:'common1', name:'Кубик', rarity:'common', chance:40, bonus:0.02, color:'#9ca3af', emoji:'🟦'},
+  {id:'common2', name:'Шарик', rarity:'common', chance:30, bonus:0.03, color:'#60a5fa', emoji:'🔵'},
+  {id:'rare1', name:'Молния', rarity:'rare', chance:15, bonus:0.08, color:'#fbbf24', emoji:'⚡'},
+  {id:'rare2', name:'Огонёк', rarity:'rare', chance:8, bonus:0.10, color:'#ef4444', emoji:'🔥'},
+  {id:'epic1', name:'Призма', rarity:'epic', chance:5, bonus:0.18, color:'#a78bfa', emoji:'💎'},
+  {id:'legendary1', name:'Звезда', rarity:'legendary', chance:2, bonus:0.35, color:'#fbbf24', emoji:'⭐'}
+];
+
+// ============ SPEED PADS ============
+const SPEED_PAD_DEFS = [
+  {id:'pad1', name:'Буст I', cost:300, winsReq:0, mult:1.1, color:'#4ade80'},
+  {id:'pad2', name:'Буст II', cost:800, winsReq:3, mult:1.2, color:'#22d3ee'},
+  {id:'pad3', name:'Буст III', cost:2000, winsReq:7, mult:1.35, color:'#a78bfa'},
+  {id:'pad4', name:'Буст IV', cost:5000, winsReq:15, mult:1.5, color:'#fbbf24'},
+  {id:'pad5', name:'Буст V', cost:12000, winsReq:30, mult:1.75, color:'#ef4444'}
+];
+
+// ============ DAILY REWARDS ============
+const DAILY_REWARDS = [
+  {day:1, type:'coins', amount:100, icon:'🪙', label:'100'},
+  {day:2, type:'gems', amount:10, icon:'💎', label:'10'},
+  {day:3, type:'coins', amount:250, icon:'🪙', label:'250'},
+  {day:4, type:'gems', amount:25, icon:'💎', label:'25'},
+  {day:5, type:'coins', amount:500, icon:'🪙', label:'500'},
+  {day:6, type:'gems', amount:50, icon:'💎', label:'50'},
+  {day:7, type:'wins', amount:1, icon:'🏆', label:'+1 Победа'}
+];
+
+// ============ AUDIO SYSTEM ============
+let audioCtx = null;
+let audioUnlocked = false;
+let masterGain = null;
+let wheelOsc = null, wheelGain = null, wheelNoise = null;
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = state.volume/100 * (state.muted?0:1);
+  masterGain.connect(audioCtx.destination);
+  startWheelSound();
+}
+
+function unlockAudio(){
+  if(audioUnlocked) return;
+  initAudio();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  audioUnlocked = true;
+}
+
+function startWheelSound(){
+  // Continuous wheel noise using buffer source
+  const bufferSize = 2 * audioCtx.sampleRate;
+  const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const output = noiseBuffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) output[i] = Math.random()*2-1;
+  
+  wheelNoise = audioCtx.createBufferSource();
+  wheelNoise.buffer = noiseBuffer;
+  wheelNoise.loop = true;
+  
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 400;
+  
+  wheelGain = audioCtx.createGain();
+  wheelGain.gain.value = 0;
+  
+  wheelNoise.connect(filter);
+  filter.connect(wheelGain);
+  wheelGain.connect(masterGain);
+  wheelNoise.start();
+}
+
+function updateWheelSound(speed){
+  if(!wheelGain || !audioUnlocked) return;
+  const s = Math.min(Math.abs(speed)/20, 1);
+  wheelGain.gain.setTargetAtTime(s * 0.15, audioCtx.currentTime, 0.05);
+}
+
+function playTone(freq, duration, type='square', vol=0.3){
+  if(!audioUnlocked) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.value = vol;
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playNoiseBurst(duration, vol=0.3){
+  if(!audioUnlocked) return;
+  const bufferSize = audioCtx.sampleRate * duration;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  const g = audioCtx.createGain();
+  g.gain.value = vol;
+  src.connect(g);
+  g.connect(masterGain);
+  src.start();
+}
+
+const SFX = {
+  jump(){ playTone(440, 0.15, 'square', 0.2); playTone(660, 0.1, 'square', 0.15); },
+  land(){ playNoiseBurst(0.1, 0.2); playTone(180, 0.1, 'sine', 0.2); },
+  crash(){ playNoiseBurst(0.3, 0.4); playTone(100, 0.3, 'sawtooth', 0.3); },
+  checkpoint(){ playTone(523, 0.1, 'square', 0.3); setTimeout(()=>playTone(659, 0.1, 'square', 0.3), 80); setTimeout(()=>playTone(784, 0.15, 'square', 0.3), 160); },
+  upgrade(){ playTone(440, 0.08, 'square', 0.25); setTimeout(()=>playTone(554, 0.08, 'square', 0.25), 60); setTimeout(()=>playTone(659, 0.08, 'square', 0.25), 120); setTimeout(()=>playTone(880, 0.2, 'square', 0.3), 180); },
+  failBuy(){ playTone(200, 0.15, 'sawtooth', 0.3); setTimeout(()=>playTone(150, 0.2, 'sawtooth', 0.3), 120); },
+  petReveal(){ playTone(523, 0.1, 'sine', 0.3); setTimeout(()=>playTone(659, 0.1, 'sine', 0.3), 100); setTimeout(()=>playTone(784, 0.1, 'sine', 0.3), 200); setTimeout(()=>playTone(1047, 0.3, 'sine', 0.35), 300); },
+  reward(){ playTone(784, 0.08, 'square', 0.3); setTimeout(()=>playTone(988, 0.08, 'square', 0.3), 80); setTimeout(()=>playTone(1175, 0.15, 'square', 0.35), 160); },
+  open(){ playTone(600, 0.08, 'triangle', 0.25); playTone(800, 0.1, 'triangle', 0.2); },
+  close(){ playTone(500, 0.08, 'triangle', 0.2); playTone(350, 0.1, 'triangle', 0.2); },
+  levelUp(){ 
+    [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>playTone(f,0.15,'square',0.3),i*80));
+  },
+  win(){
+    [523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>playTone(f,0.12,'square',0.3),i*90));
+  }
+};
+
+function setVolume(v){
+  state.volume = parseInt(v);
+  if(masterGain) masterGain.gain.value = state.volume/100 * (state.muted?0:1);
+  saveState();
+}
+function toggleMute(){
+  state.muted = !state.muted;
+  document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+  if(masterGain) masterGain.gain.value = state.volume/100 * (state.muted?0:1);
+  saveState();
+}
+
+// ============ THREE.JS SETUP ============
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 50, 200);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 500);
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight.position.set(30, 50, 20);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.left = -80;
+dirLight.shadow.camera.right = 80;
+dirLight.shadow.camera.top = 80;
+dirLight.shadow.camera.bottom = -80;
+scene.add(dirLight);
+
+// ============ BLUE BRICK GROUND TEXTURE ============
+function createBrickTexture(){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  // Base blue
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(0,0,256,256);
+  // Brick pattern
+  const brickH = 32, brickW = 64;
+  for(let row=0; row<8; row++){
+    const offset = (row%2) * (brickW/2);
+    for(let col=-1; col<5; col++){
+      const x = col*brickW + offset;
+      const y = row*brickH;
+      // Brick color variation
+      const shade = 20 + Math.random()*30;
+      ctx.fillStyle = `rgb(${37+shade*0.3}, ${99+shade*0.5}, ${235-shade*0.3})`;
+      ctx.fillRect(x+2, y+2, brickW-4, brickH-4);
+      // Highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(x+2, y+2, brickW-4, 3);
+      ctx.fillRect(x+2, y+2, 3, brickH-4);
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x+2, y+brickH-5, brickW-4, 3);
+      ctx.fillRect(x+brickW-5, y+2, 3, brickH-4);
+    }
+  }
+  // Mortar lines
+  ctx.strokeStyle = '#1e3a8a';
+  ctx.lineWidth = 2;
+  for(let row=0; row<=8; row++){
+    ctx.beginPath();
+    ctx.moveTo(0, row*brickH);
+    ctx.lineTo(256, row*brickH);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(20, 20);
+  return tex;
+}
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(300, 300);
+const groundMat = new THREE.MeshLambertMaterial({map: createBrickTexture()});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ============ OUTLINE HELPER ============
+function addOutline(mesh, thickness=0.05){
+  const outlineMat = new THREE.MeshBasicMaterial({color:0x000000, side:THREE.BackSide});
+  const outline = new THREE.Mesh(mesh.geometry, outlineMat);
+  outline.scale.multiplyScalar(1 + thickness);
+  mesh.add(outline);
+}
+
+// ============ PLAYER (BLOCKY SKATER) ============
+const player = new THREE.Group();
+
+// Body
+const bodyGeo = new THREE.BoxGeometry(1.2, 1.4, 0.8);
+const bodyMat = new THREE.MeshLambertMaterial({color:0xff6b8a});
+const body = new THREE.Mesh(bodyGeo, bodyMat);
+body.position.y = 1.8;
+body.castShadow = true;
+addOutline(body, 0.08);
+player.add(body);
+
+// Head
+const headGeo = new THREE.BoxGeometry(1, 1, 1);
+const headMat = new THREE.MeshLambertMaterial({color:0xfde68a});
+const head = new THREE.Mesh(headGeo, headMat);
+head.position.y = 3;
+head.castShadow = true;
+addOutline(head, 0.08);
+player.add(head);
+
+// Eyes
+const eyeGeo = new THREE.BoxGeometry(0.15, 0.2, 0.05);
+const eyeMat = new THREE.MeshBasicMaterial({color:0x000000});
+const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+eyeL.position.set(-0.2, 3.05, 0.51);
+player.add(eyeL);
+const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+eyeR.position.set(0.2, 3.05, 0.51);
+player.add(eyeR);
+
+// Smile
+const smileGeo = new THREE.BoxGeometry(0.4, 0.08, 0.05);
+const smile = new THREE.Mesh(smileGeo, eyeMat);
+smile.position.set(0, 2.75, 0.51);
+player.add(smile);
+
+// Cap
+const capGeo = new THREE.BoxGeometry(1.1, 0.3, 1.1);
+const capMat = new THREE.MeshLambertMaterial({color:0xef4444});
+const cap = new THREE.Mesh(capGeo, capMat);
+cap.position.y = 3.55;
+cap.castShadow = true;
+addOutline(cap, 0.08);
+player.add(cap);
+const capBrimGeo = new THREE.BoxGeometry(0.8, 0.1, 0.4);
+const capBrim = new THREE.Mesh(capBrimGeo, capMat);
+capBrim.position.set(0, 3.45, 0.6);
+player.add(capBrim);
+
+// Arms
+const armGeo = new THREE.BoxGeometry(0.35, 1, 0.35);
+const armMat = new THREE.MeshLambertMaterial({color:0xff6b8a});
+const armL = new THREE.Mesh(armGeo, armMat);
+armL.position.set(-0.85, 1.8, 0);
+armL.castShadow = true;
+addOutline(armL, 0.1);
+player.add(armL);
+const armR = new THREE.Mesh(armGeo, armMat);
+armR.position.set(0.85, 1.8, 0);
+armR.castShadow = true;
+addOutline(armR, 0.1);
+player.add(armR);
+
+// Legs
+const legGeo = new THREE.BoxGeometry(0.4, 1, 0.4);
+const legMat = new THREE.MeshLambertMaterial({color:0x1e40af});
+const legL = new THREE.Mesh(legGeo, legMat);
+legL.position.set(-0.3, 0.7, 0);
+legL.castShadow = true;
+addOutline(legL, 0.1);
+player.add(legL);
+const legR = new THREE.Mesh(legGeo, legMat);
+legR.position.set(0.3, 0.7, 0);
+legR.castShadow = true;
+addOutline(legR, 0.1);
+player.add(legR);
+
+// Skateboard
+const boardGroup = new THREE.Group();
+const boardGeo = new THREE.BoxGeometry(0.8, 0.15, 2);
+const boardMat = new THREE.MeshLambertMaterial({color:0xfbbf24});
+const board = new THREE.Mesh(boardGeo, boardMat);
+board.castShadow = true;
+addOutline(board, 0.15);
+boardGroup.add(board);
+// Wheels
+const wheelGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.15, 8);
+const wheelMat = new THREE.MeshLambertMaterial({color:0x1f2937});
+[[-0.35, -0.1, -0.7],[0.35, -0.1, -0.7],[-0.35, -0.1, 0.7],[0.35, -0.1, 0.7]].forEach(p=>{
+  const w = new THREE.Mesh(wheelGeo, wheelMat);
+  w.position.set(...p);
+  w.rotation.z = Math.PI/2;
+  boardGroup.add(w);
+});
+boardGroup.position.y = 0.15;
+player.add(boardGroup);
+
+player.position.set(0, 0, 0);
+scene.add(player);
+
+// ============ FLOATING PET (active pet companion) ============
+let petCompanion = null;
+function updatePetCompanion(){
+  if(petCompanion){ scene.remove(petCompanion); petCompanion = null; }
+  if(!state.activePet) return;
+  const def = PET_DEFS.find(p=>p.id===state.activePet);
+  if(!def) return;
+  const g = new THREE.Group();
+  const bodyG = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+  const mat = new THREE.MeshLambertMaterial({color: def.color});
+  const m = new THREE.Mesh(bodyG, mat);
+  m.castShadow = true;
+  addOutline(m, 0.1);
+  g.add(m);
+  // Eyes
+  const eG = new THREE.BoxGeometry(0.12, 0.15, 0.05);
+  const eM = new THREE.MeshBasicMaterial({color:0x000000});
+  const e1 = new THREE.Mesh(eG, eM); e1.position.set(-0.15, 0.1, 0.41); g.add(e1);
+  const e2 = new THREE.Mesh(eG, eM); e2.position.set(0.15, 0.1, 0.41); g.add(e2);
+  g.position.set(2, 3, 0);
+  scene.add(g);
+  petCompanion = g;
+}
+
+// ============ ROUTE / CHECKPOINTS ============
+const checkpoints = [];
+const checkpointMeshes = [];
+const routePoints = [];
+const NUM_CHECKPOINTS = 8;
+
+function buildRoute(){
+  // Generate route points in a loop
+  const radius = 40;
+  for(let i=0;i<NUM_CHECKPOINTS;i++){
+    const angle = (i/NUM_CHECKPOINTS) * Math.PI * 2;
+    const r = radius + Math.sin(angle*3)*8;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    routePoints.push(new THREE.Vector3(x, 0, z));
+    
+    // Checkpoint ring
+    const ringGeo = new THREE.TorusGeometry(2.5, 0.3, 8, 16);
+    const ringMat = new THREE.MeshLambertMaterial({color: i===0 ? 0x4ade80 : 0xfbbf24, emissive: i===0 ? 0x22c55e : 0xf59e0b, emissiveIntensity:0.3});
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(x, 3, z);
+    ring.rotation.y = angle + Math.PI/2;
+    ring.userData = {index: i, isStart: i===0};
+    scene.add(ring);
+    checkpointMeshes.push(ring);
+    
+    // Base pillar
+    const pillarGeo = new THREE.CylinderGeometry(0.3, 0.3, 3, 8);
+    const pillarMat = new THREE.MeshLambertMaterial({color: i===0 ? 0x4ade80 : 0xfbbf24});
+    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+    pillar.position.set(x, 1.5, z);
+    pillar.castShadow = true;
+    addOutline(pillar, 0.15);
+    scene.add(pillar);
+    
+    // Flag on top
+    const flagGeo = new THREE.BoxGeometry(1, 0.6, 0.05);
+    const flagMat = new THREE.MeshLambertMaterial({color: i===0 ? 0x22c55e : 0xef4444, side: THREE.DoubleSide});
+    const flag = new THREE.Mesh(flagGeo, flagMat);
+    flag.position.set(x+0.5, 3.3, z);
+    scene.add(flag);
+  }
+}
+buildRoute();
+
+// ============ DECORATIONS ============
+function addTree(x, z){
+  const g = new THREE.Group();
+  const trunkGeo = new THREE.BoxGeometry(0.6, 2, 0.6);
+  const trunkMat = new THREE.MeshLambertMaterial({color:0x78350f});
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 1;
+  trunk.castShadow = true;
+  addOutline(trunk, 0.1);
+  g.add(trunk);
+  const leavesGeo = new THREE.BoxGeometry(2.5, 2.5, 2.5);
+  const leavesMat = new THREE.MeshLambertMaterial({color:0x16a34a});
+  const leaves = new THREE.Mesh(leavesGeo, leavesMat);
+  leaves.position.y = 3;
+  leaves.castShadow = true;
+  addOutline(leaves, 0.08);
+  g.add(leaves);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+function addBuilding(x, z, w, h, d, color){
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshLambertMaterial({color});
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, h/2, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  addOutline(m, 0.03);
+  scene.add(m);
+  // Windows
+  const winMat = new THREE.MeshBasicMaterial({color:0xfde68a});
+  for(let wy=2; wy<h-1; wy+=2){
+    for(let wx=-w/2+1; wx<w/2; wx+=1.5){
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.05), winMat);
+      win.position.set(x+wx, wy, z+d/2+0.03);
+      scene.add(win);
+    }
+  }
+}
+
+// Trees
+for(let i=0;i<30;i++){
+  const a = Math.random()*Math.PI*2;
+  const r = 60 + Math.random()*40;
+  addTree(Math.cos(a)*r, Math.sin(a)*r);
+}
+
+// Buildings
+addBuilding(-50, -30, 12, 15, 10, 0xef4444);
+addBuilding(50, -30, 10, 20, 12, 0x3b82f6);
+addBuilding(-50, 30, 14, 12, 14, 0xa78bfa);
+addBuilding(50, 30, 12, 18, 10, 0xfbbf24);
+addBuilding(0, -60, 16, 10, 10, 0x4ade80);
+
+// Pet zone marker (pink area)
+const petZoneGeo = new THREE.CylinderGeometry(6, 6, 0.2, 16);
+const petZoneMat = new THREE.MeshLambertMaterial({color:0xec4899, emissive:0xbe185d, emissiveIntensity:0.3});
+const petZone = new THREE.Mesh(petZoneGeo, petZoneMat);
+petZone.position.set(-25, 0.1, 0);
+scene.add(petZone);
+// Pet zone sign
+const signPostGeo = new THREE.BoxGeometry(0.3, 4, 0.3);
+const signPostMat = new THREE.MeshLambertMaterial({color:0x78350f});
+const signPost = new THREE.Mesh(signPostGeo, signPostMat);
+signPost.position.set(-25, 2, -5);
+addOutline(signPost, 0.15);
+scene.add(signPost);
+const signGeo = new THREE.BoxGeometry(3, 1.5, 0.2);
+const signMat = new THREE.MeshLambertMaterial({color:0xec4899});
+const sign = new THREE.Mesh(signGeo, signMat);
+sign.position.set(-25, 4.5, -5);
+addOutline(sign, 0.1);
+scene.add(sign);
+
+// Ramps / obstacles
+function addRamp(x, z, rot){
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(4, 0.5, 6);
+  const mat = new THREE.MeshLambertMaterial({color:0xf97316});
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = -0.3;
+  m.position.y = 1;
+  m.castShadow = true;
+  addOutline(m, 0.08);
+  g.add(m);
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  scene.add(g);
+}
+addRamp(15, 10, 0);
+addRamp(-15, -10, Math.PI);
+addRamp(10, -20, Math.PI/2);
+
+// ============ GAME LOGIC ============
+let playerVelocity = new THREE.Vector3();
+let playerSpeed = 0;
+let playerY = 0;
+let playerVY = 0;
+let isGrounded = true;
+let cameraYaw = 0, cameraPitch = 0.3;
+let cameraDistance = 10;
+let keys = {};
+let mouseDown = false;
+let lastMouseX = 0, lastMouseY = 0;
+let gameStarted = false;
+let modalOpen = false;
+let nextCheckpoint = 0;
+let routeStarted = false;
+let lastTime = performance.now();
+let trickTimer = 0;
+
+// Input
+window.addEventListener('keydown', e=>{
+  if(!gameStarted) return;
+  keys[e.code] = true;
+  unlockAudio();
+  if(e.code === 'Space' && isGrounded && !modalOpen){
+    playerVY = 12;
+    isGrounded = false;
+    SFX.jump();
+  }
+});
+window.addEventListener('keyup', e=>{ keys[e.code] = false; });
+
+canvas.addEventListener('mousedown', e=>{
+  if(!gameStarted) return;
+  unlockAudio();
+  if(modalOpen) return;
+  mouseDown = true;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+});
+window.addEventListener('mouseup', ()=>{ mouseDown = false; });
+window.addEventListener('mousemove', e=>{
+  if(!mouseDown || modalOpen) return;
+  const dx = e.clientX - lastMouseX;
+  const dy = e.clientY - lastMouseY;
+  cameraYaw -= dx * 0.005;
+  cameraPitch -= dy * 0.005;
+  cameraPitch = Math.max(-0.3, Math.min(1.2, cameraPitch));
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+});
+canvas.addEventListener('wheel', e=>{
+  cameraDistance += e.deltaY * 0.01;
+  cameraDistance = Math.max(5, Math.min(20, cameraDistance));
+});
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ============ START GAME ============
+function startGame(){
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('menuBtns').style.display = 'flex';
+  document.getElementById('volumeCtrl').style.display = 'flex';
+  document.getElementById('volumeSlider').value = state.volume;
+  document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+  gameStarted = true;
+  unlockAudio();
+  updatePetCompanion();
+  updateHUD();
+  animate();
+}
+
+// ============ MAIN LOOP ============
+function animate(){
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastTime)/1000, 0.05);
+  lastTime = now;
+  
+  if(!modalOpen){
+    updatePlayer(dt);
+  }
+  updateCamera();
+  updateCheckpoints();
+  updatePetCompanionAnim(now);
+  updateCheckpointAnims(now);
+  updateWheelSound(playerSpeed);
+  
+  // Pet zone indicator
+  const distToPetZone = Math.hypot(player.position.x + 25, player.position.z);
+  document.getElementById('petZoneIndicator').style.display = distToPetZone < 8 ? 'block' : 'none';
+  
+  renderer.render(scene, camera);
+}
+
+function getSpeedMultiplier(){
+  let mult = 1;
+  // Active pet bonus
+  if(state.activePet){
+    const def = PET_DEFS.find(p=>p.id===state.activePet);
+    if(def) mult += def.bonus;
+  }
+  // Speed pads
+  state.speedPads.forEach(padId=>{
+    const def = SPEED_PAD_DEFS.find(p=>p.id===padId);
+    if(def) mult *= def.mult;
+  });
+  return mult;
+}
+
+function updatePlayer(dt){
+  const baseSpeed = 15;
+  const mult = getSpeedMultiplier();
+  const maxSpeed = baseSpeed * mult;
+  const boostMult = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.5 : 1;
+  
+  // Movement direction relative to camera
+  const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+  const right = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+  
+  let moveDir = new THREE.Vector3();
+  if(keys['KeyW'] || keys['ArrowUp']) moveDir.add(forward);
+  if(keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
+  if(keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
+  if(keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
+  
+  if(moveDir.length() > 0){
+    moveDir.normalize();
+    playerSpeed = Math.min(playerSpeed + 30*dt, maxSpeed * boostMult);
+    // Rotate player to face movement direction
+    const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+    let diff = targetAngle - player.rotation.y;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    player.rotation.y += diff * Math.min(1, dt*10);
+    
+    // Apply movement
+    playerVelocity.x = moveDir.x * playerSpeed;
+    playerVelocity.z = moveDir.z * playerSpeed;
+  } else {
+    playerSpeed = Math.max(0, playerSpeed - 25*dt);
+    playerVelocity.x *= 0.9;
+    playerVelocity.z *= 0.9;
+  }
+  
+  // Gravity
+  playerVY -= 30 * dt;
+  playerY += playerVY * dt;
+  if(playerY <= 0){
+    if(!isGrounded && playerVY < -5){
+      SFX.land();
+    }
+    playerY = 0;
+    playerVY = 0;
+    isGrounded = true;
+  }
+  
+  player.position.x += playerVelocity.x * dt;
+  player.position.z += playerVelocity.z * dt;
+  player.position.y = playerY;
+  
+  // Bounds
+  const bound = 140;
+  player.position.x = Math.max(-bound, Math.min(bound, player.position.x));
+  player.position.z = Math.max(-bound, Math.min(bound, player.position.z));
+  
+  // Leg animation
+  const walkSpeed = playerSpeed * 0.5;
+  const t = performance.now() * 0.01;
+  if(playerSpeed > 0.5 && isGrounded){
+    legL.rotation.x = Math.sin(t * walkSpeed) * 0.6;
+    legR.rotation.x = -Math.sin(t * walkSpeed) * 0.6;
+    armL.rotation.x = -Math.sin(t * walkSpeed) * 0.4;
+    armR.rotation.x = Math.sin(t * walkSpeed) * 0.4;
+  } else {
+    legL.rotation.x *= 0.9;
+    legR.rotation.x *= 0.9;
+    armL.rotation.x *= 0.9;
+    armR.rotation.x *= 0.9;
+  }
+  
+  // Board tilt
+  boardGroup.rotation.z = -playerVelocity.x * 0.01;
+  boardGroup.rotation.x = playerVelocity.z * 0.005;
+}
+
+function updateCamera(){
+  const target = player.position.clone().add(new THREE.Vector3(0, 2.5, 0));
+  const cx = target.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * cameraDistance;
+  const cy = target.y + Math.sin(cameraPitch) * cameraDistance;
+  const cz = target.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * cameraDistance;
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(target);
+}
+
+function updateCheckpoints(){
+  const px = player.position.x, pz = player.position.z;
+  const cp = routePoints[nextCheckpoint];
+  if(!cp) return;
+  const dist = Math.hypot(px - cp.x, pz - cp.z);
+  
+  if(dist < 3.5){
+    // Hit checkpoint
+    SFX.checkpoint();
+    const mesh = checkpointMeshes[nextCheckpoint];
+    if(mesh){
+      mesh.material.color.setHex(0x4ade80);
+      mesh.material.emissive.setHex(0x22c55e);
+    }
+    
+    nextCheckpoint++;
+    state.routeProgress = nextCheckpoint / NUM_CHECKPOINTS;
+    updateProgress();
+    
+    if(nextCheckpoint >= NUM_CHECKPOINTS){
+      // Route complete!
+      completeRoute();
+    }
+  }
+}
+
+function completeRoute(){
+  state.wins++;
+  const coinReward = 100 + state.level * 20;
+  const xpReward = 50 + state.level * 10;
+  state.coins += coinReward;
+  state.xp += xpReward;
+  
+  showToast(`🏆 ПОБЕДА! +${coinReward}🪙 +${xpReward}⭐`);
+  SFX.win();
+  
+  // Level up check
+  while(state.xp >= state.level * 100){
+    state.xp -= state.level * 100;
+    state.level++;
+    showLevelUp();
+  }
+  
+  // Reset route
+  nextCheckpoint = 0;
+  state.routeProgress = 0;
+  checkpointMeshes.forEach((m, i)=>{
+    m.material.color.setHex(i===0 ? 0x4ade80 : 0xfbbf24);
+    m.material.emissive.setHex(i===0 ? 0x22c55e : 0xf59e0b);
+  });
+  
+  saveState();
+  updateHUD();
+}
+
+function updateCheckpointAnims(t){
+  checkpointMeshes.forEach((m, i)=>{
+    m.rotation.z = Math.sin(t*0.002 + i) * 0.2;
+    m.position.y = 3 + Math.sin(t*0.003 + i) * 0.3;
+  });
+}
+
+function updatePetCompanionAnim(t){
+  if(petCompanion){
+    petCompanion.position.y = 3 + Math.sin(t*0.003) * 0.3;
+    petCompanion.rotation.y = t * 0.002;
+    // Follow player with offset
+    const target = player.position.clone();
+    const offset = new THREE.Vector3(Math.sin(t*0.001)*2 + 2, 0, Math.cos(t*0.001)*2);
+    target.add(offset);
+    petCompanion.position.x += (target.x - petCompanion.position.x) * 0.05;
+    petCompanion.position.z += (target.z - petCompanion.position.z) * 0.05;
+  }
+}
+
+// ============ UI UPDATES ============
+function updateHUD(){
+  document.getElementById('hudGems').textContent = state.gems;
+  document.getElementById('hudCoins').textContent = state.coins;
+  document.getElementById('hudWins').textContent = state.wins;
+  document.getElementById('hudLvl').textContent = state.level;
+  document.getElementById('hudXp').textContent = state.xp;
+  document.getElementById('hudXpMax').textContent = state.level * 100;
+}
+
+function updateProgress(){
+  const pct = Math.floor(state.routeProgress * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `Трасса: ${pct}%`;
+}
+
+function showToast(msg, duration=2000){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(()=>{ t.style.display = 'none'; }, duration);
+}
+
+function showLevelUp(){
+  SFX.levelUp();
+  const fx = document.getElementById('levelUpFx');
+  fx.style.display = 'block';
+  fx.innerHTML = `<div class="levelup-text">УРОВЕНЬ ${state.level}!</div>`;
+  setTimeout(()=>{ fx.style.display = 'none'; fx.innerHTML = ''; }, 2000);
+}
+
+// ============ MODALS ============
+function openModal(id){
+  document.getElementById(id).classList.add('show');
+  modalOpen = true;
+  SFX.open();
+}
+function closeModal(id){
+  document.getElementById(id).classList.remove('show');
+  modalOpen = false;
+  SFX.close();
+}
+
+// ============ PETS ============
+function openPets(){
+  renderOwnedPets();
+  openModal('petsOverlay');
+}
+
+function renderOwnedPets(){
+  const list = document.getElementById('ownedPetsList');
+  list.innerHTML = '';
+  document.getElementById('activePetName').textContent = state.activePet ? PET_DEFS.find(p=>p.id===state.activePet)?.name || 'нет' : 'нет';
+  
+  if(state.ownedPets.length === 0){
+    list.innerHTML = '<p style="grid-column:1/-1;text-align:center;opacity:0.7">У вас нет питомцев. Откройте розыгрыш!</p>';
+    return;
+  }
+  
+  state.ownedPets.forEach(petId=>{
+    const def = PET_DEFS.find(p=>p.id===petId);
+    if(!def) return;
+    const card = document.createElement('div');
+    card.className = `pet-card ${def.rarity}`;
+    const isActive = state.activePet === petId;
+    card.innerHTML = `
+      <div style="font-size:50px">${def.emoji}</div>
+      <div class="pet-name">${def.name}</div>
+      <div class="pet-bonus">+${Math.round(def.bonus*100)}% скорости</div>
+      <button class="btn small ${isActive?'green':''}" onclick="setActivePet('${petId}')" style="margin-top:6px;width:100%">
+        ${isActive?'✓ АКТИВЕН':'ВЫБРАТЬ'}
+      </button>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function setActivePet(id){
+  state.activePet = id;
+  saveState();
+  updatePetCompanion();
+  renderOwnedPets();
+  SFX.upgrade();
+  showToast('Питомец активирован!');
+}
+
+// ============ GACHA ============
+function openGacha(){
+  renderGachaCards();
+  openModal('gachaOverlay');
+}
+
+function renderGachaCards(){
+  const grid = document.getElementById('gachaCards');
+  grid.innerHTML = '';
+  PET_DEFS.forEach(def=>{
+    const card = document.createElement('div');
+    card.className = `pet-card ${def.rarity}`;
+    card.innerHTML = `
+      <div class="pet-chance">${def.chance}%</div>
+      <div style="font-size:60px">${def.emoji}</div>
+      <div class="pet-name">${def.name}</div>
+      <div class="pet-bonus">+${Math.round(def.bonus*100)}% скорости</div>
+      <div style="font-size:10px;margin-top:4px;text-transform:uppercase">${def.rarity}</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function rollGacha(){
+  if(state.coins < 500){
+    SFX.failBuy();
+    showToast('❌ Недостаточно монет! Нужно 500🪙');
+    return;
+  }
+  
+  // Weighted random based on exact chances
+  const total = PET_DEFS.reduce((s,p)=>s+p.chance, 0);
+  let roll = Math.random() * total;
+  let won = PET_DEFS[0];
+  for(const def of PET_DEFS){
+    if(roll < def.chance){ won = def; break; }
+    roll -= def.chance;
+  }
+  
+  // Deduct cost
+  state.coins -= 500;
+  state.ownedPets.push(won.id);
+  saveState();
+  updateHUD();
+  
+  // Close gacha, show result
+  closeModal('gachaOverlay');
+  showGachaResult(won);
+}
+
+function showGachaResult(def){
+  SFX.petReveal();
+  const content = document.getElementById('gachaResultContent');
+  content.innerHTML = `
+    <div class="pet-card ${def.rarity}" style="max-width:250px;margin:0 auto">
+      <div style="font-size:80px">${def.emoji}</div>
+      <div class="pet-name" style="font-size:24px">${def.name}</div>
+      <div class="pet-bonus" style="font-size:18px">+${Math.round(def.bonus*100)}% скорости</div>
+      <div style="font-size:12px;margin-top:8px;text-transform:uppercase">${def.rarity}</div>
+    </div>
+  `;
+  document.getElementById('gachaResultTitle').textContent = 
+    def.rarity === 'legendary' ? '🌟 ЛЕГЕНДАРНЫЙ ПИТОМЕЦ!' :
+    def.rarity === 'epic' ? '💜 ЭПИЧЕСКИЙ ПИТОМЕЦ!' :
+    def.rarity === 'rare' ? '💙 РЕДКИЙ ПИТОМЕЦ!' : '🎉 ПИТОМЕЦ ПОЛУЧЕН!';
+  openModal('gachaResultOverlay');
+}
+
+// ============ DAILY REWARDS ============
+function openDaily(){
+  renderDaily();
+  openModal('dailyOverlay');
+}
+
+function renderDaily(){
+  const grid = document.getElementById('dailyGrid');
+  grid.innerHTML = '';
+  const today = getToday();
+  const canClaim = canClaimDaily();
+  
+  document.getElementById('dailyDayNum').textContent = state.dailyDay;
+  
+  DAILY_REWARDS.forEach((r, i)=>{
+    const day = document.createElement('div');
+    const isClaimed = state.dailyClaimed.includes(r.day);
+    const isToday = r.day === state.dailyDay && canClaim;
+    const isLocked = r.day > state.dailyDay;
+    day.className = `daily-day ${isClaimed?'claimed':''} ${isToday?'today':''} ${isLocked?'locked':''}`;
+    day.innerHTML = `
+      <div class="daily-num">День ${r.day}</div>
+      <div class="daily-reward">${r.icon}</div>
+      <div class="daily-label">${r.label}</div>
+    `;
+    grid.appendChild(day);
+  });
+  
+  const btn = document.getElementById('claimDailyBtn');
+  if(canClaim){
+    btn.disabled = false;
+    btn.textContent = '🎁 ЗАБРАТЬ НАГРАДУ';
+    btn.className = 'btn green';
+    updateDailyTimer();
+  } else {
+    btn.disabled = true;
+    btn.textContent = '⏰ Приходите завтра!';
+    btn.className = 'btn small';
+  }
+}
+
+function getToday(){
+  return new Date().toDateString();
+}
+
+function canClaimDaily(){
+  const today = getToday();
+  const last = state.dailyLastClaim;
+  if(last === today) return false;
+  // Check if it's a new day since last claim
+  const lastDate = new Date(last);
+  const now = new Date();
+  if(last === 0) return true;
+  return lastDate.toDateString() !== now.toDateString();
+}
+
+function updateDailyTimer(){
+  const timer = document.getElementById('dailyTimer');
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setHours(24,0,0,0);
+  const diff = tomorrow - now;
+  const h = Math.floor(diff/3600000);
+  const m = Math.floor((diff%3600000)/60000);
+  const s = Math.floor((diff%60000)/1000);
+  timer.textContent = `До обновления: ${h}ч ${m}м ${s}с`;
+}
+setInterval(()=>{
+  if(document.getElementById('dailyOverlay').classList.contains('show')){
+    updateDailyTimer();
+  }
+}, 1000);
+
+function claimDaily(){
+  if(!canClaimDaily()) return;
+  const reward = DAILY_REWARDS.find(r=>r.day === state.dailyDay);
+  if(!reward) return;
+  
+  if(reward.type === 'coins') state.coins += reward.amount;
+  else if(reward.type === 'gems') state.gems += reward.amount;
+  else if(reward.type === 'wins') state.wins += reward.amount;
+  
+  state.dailyClaimed.push(reward.day);
+  state.dailyLastClaim = getToday();
+  state.dailyDay = state.dailyDay >= 7 ? 1 : state.dailyDay + 1;
+  if(state.dailyDay === 1) state.dailyClaimed = []; // Reset cycle
+  
+  saveState();
+  updateHUD();
+  SFX.reward();
+  showToast(`🎁 Получено: ${reward.icon} ${reward.label}!`);
+  renderDaily();
+}
+
+// ============ SHOP ============
+function openShop(){
+  renderShop();
+  openModal('shopOverlay');
+}
+
+function renderShop(){
+  const list = document.getElementById('shopList');
+  list.innerHTML = '';
+  SPEED_PAD_DEFS.forEach(def=>{
+    const owned = state.speedPads.includes(def.id);
+    const unlocked = state.wins >= def.winsReq;
+    const item = document.createElement('div');
+    item.className = `speed-pad-info ${!unlocked?'locked':''}`;
+    item.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div style="font-size:16px">${def.name} <span style="color:${def.color}">●</span></div>
+          <div style="font-size:12px">×${def.mult} скорости ${!unlocked?`(нужно ${def.winsReq} побед)`:''}</div>
+        </div>
+        ${owned ? '<span style="color:#4ade80;font-weight:900">✓ КУПЛЕНО</span>' :
+          unlocked ? `<button class="btn small" onclick="buyPad('${def.id}')" ${state.coins<def.cost?'disabled style="opacity:0.5"':''}>🪙 ${def.cost}</button>` :
+          '<span style="opacity:0.5">🔒</span>'}
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function buyPad(id){
+  const def = SPEED_PAD_DEFS.find(p=>p.id===id);
+  if(!def) return;
+  if(state.wins < def.winsReq){
+    SFX.failBuy();
+    showToast(`🔒 Нужно ${def.winsReq} побед!`);
+    return;
+  }
+  if(state.coins < def.cost){
+    SFX.failBuy();
+    showToast(`❌ Недостаточно монет! Нужно ${def.cost}🪙`);
+    return;
+  }
+  state.coins -= def.cost;
+  state.speedPads.push(def.id);
+  saveState();
+  updateHUD();
+  SFX.upgrade();
+  showToast(`⚡ ${def.name} куплено!`);
+  renderShop();
+}
+
+// ============ INIT ============
+updateHUD();
+updateProgress();
+
+// Prevent context menu
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+// Click anywhere to unlock audio
+document.addEventListener('click', unlockAudio, {once:true});
+</script>
+</body>
+</html>
